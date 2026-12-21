@@ -1,0 +1,74 @@
+#!/bin/bash
+
+usage() {
+    cat <<EOF
+Использование: userhome [-f file] [username]
+
+Опции:
+  -f file      Указать файл для парсинга (по умолчанию /etc/passwd)
+  --help       Показать эту справку
+  --usage      Показать эту справку
+
+Описание:
+  Скрипт находит домашний каталог указанного пользователя.
+  Если пользователь не указан, используется текущий пользователь.
+EOF
+}
+
+FILE="/etc/passwd"
+USERNAME=""
+POSITIONAL_ARGS=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -f)
+            if [[ -z "$2" || "$2" == -* ]]; then
+                echo "Ошибка: опция -f требует указания файла." >&2
+                usage
+                exit 1
+            fi
+            FILE="$2"
+            shift 2
+            ;;
+        --help|--usage)
+            usage
+            exit 0
+            ;;
+        -*)
+            echo "Ошибка: неизвестная опция $1" >&2
+            usage
+            exit 1
+            ;;
+        *)
+            POSITIONAL_ARGS+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [[ ${#POSITIONAL_ARGS[@]} -gt 1 ]]; then
+    echo "Ошибка: слишком много аргументов." >&2
+    usage
+    exit 1
+elif [[ ${#POSITIONAL_ARGS[@]} -eq 1 ]]; then
+    USERNAME="${POSITIONAL_ARGS[0]}"
+else
+    USERNAME="$(whoami)"
+fi
+
+if [[ ! -f "$FILE" || ! -r "$FILE" ]]; then
+    echo "Ошибка: файл '$FILE' не найден или недоступен для чтения." >&2
+    exit 2
+fi
+
+LINE=$(grep -m 1 "^${USERNAME}:" "$FILE")
+
+if [[ -z "$LINE" ]]; then
+    echo "Ошибка: пользователь '$USERNAME' не найден в файле '$FILE'." >&2
+    exit 1
+fi
+
+HOME_DIR=$(echo "$LINE" | cut -d':' -f6)
+
+echo "$HOME_DIR"
+exit 0
